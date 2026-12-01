@@ -14,7 +14,12 @@ export interface CoachFormInput {
   memberId: string;
   level: CoachLevel;
   ncPosition: NcPosition;
-  ncClubId: string;
+  // A name, not an id — same find-or-create-by-name as onboarding
+  // (completeOnboarding() in src/app/onboarding/actions.ts), since this is
+  // the only way to move a coach to a brand-new club (e.g. an Internship
+  // graduating to run their own) without them going through onboarding
+  // again on their existing account.
+  ncClubName: string;
 }
 
 // RLS already enforces this (coaches_update_admin requires is_super_admin()),
@@ -34,6 +39,32 @@ export async function updateCoach(id: string, input: CoachFormInput) {
   }
 
   const supabase = await createClient();
+
+  // Same find-or-create-by-name as completeOnboarding() — resolves to the
+  // existing club if one matches (case-insensitive), otherwise creates it.
+  const trimmedClubName = input.ncClubName.trim();
+  if (!trimmedClubName) return { error: "Nutrition club name is required." };
+
+  const { data: existingClub } = await supabase
+    .from("nc_clubs")
+    .select("id")
+    .ilike("name", trimmedClubName)
+    .maybeSingle();
+
+  let clubId = existingClub?.id as string | undefined;
+  if (!clubId) {
+    const { data: newClub, error: clubError } = await supabase
+      .from("nc_clubs")
+      .insert({ name: trimmedClubName })
+      .select("id")
+      .single();
+
+    if (clubError || !newClub) {
+      return { error: clubError?.message ?? "Could not create the nutrition club." };
+    }
+    clubId = newClub.id as string;
+  }
+
   const { error } = await supabase
     .from("coaches")
     .update({
@@ -44,7 +75,7 @@ export async function updateCoach(id: string, input: CoachFormInput) {
       member_id: input.memberId,
       level: input.level,
       nc_position: input.ncPosition,
-      nc_club_id: input.ncClubId,
+      nc_club_id: clubId,
     })
     .eq("id", id);
 
