@@ -47,7 +47,16 @@ export function CoachForm({
   const [memberId, setMemberId] = useState(coach.member_id);
   const [level, setLevel] = useState<CoachLevel>(coach.level);
   const [ncPosition, setNcPosition] = useState<NcPosition>(coach.nc_position);
-  const [ncClubId, setNcClubId] = useState<string | null>(coach.nc_club_id);
+  // A name, not an id — see the comment on CoachFormInput.ncClubName. Lets
+  // an admin move a coach to a brand-new club (e.g. an Internship
+  // graduating to run their own) directly from this form, the same
+  // "type it and Create" flow onboarding already offers.
+  const [ncClubName, setNcClubName] = useState(
+    clubOptions.find((c) => c.id === coach.nc_club_id)?.name ?? ""
+  );
+  const [clubComboOptions, setClubComboOptions] = useState<ComboboxOption[]>(() =>
+    clubOptions.map((c) => ({ value: c.name, label: c.name }))
+  );
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,11 +68,16 @@ export function CoachForm({
     [sponsorOptions, coach.id]
   );
 
+  function handleCreateClub(name: string) {
+    setClubComboOptions((prev) => (prev.some((o) => o.value === name) ? prev : [...prev, { value: name, label: name }]));
+    setNcClubName(name);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (!name || !contact || !dob || !memberId || !ncClubId) {
+    if (!name || !contact || !dob || !memberId || !ncClubName.trim()) {
       setError("Please fill in all required fields.");
       return;
     }
@@ -80,7 +94,7 @@ export function CoachForm({
       memberId,
       level,
       ncPosition,
-      ncClubId,
+      ncClubName: ncClubName.trim(),
     };
 
     setIsPending(true);
@@ -151,22 +165,18 @@ export function CoachForm({
 
       <div className="space-y-1">
         <Label>Nutrition Club *</Label>
-        <Select value={ncClubId ?? undefined} onValueChange={setNcClubId}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Choose nutrition club">
-              {(value: string | null) =>
-                clubOptions.find((c) => c.id === value)?.name ?? "Choose nutrition club"
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {clubOptions.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          options={clubComboOptions}
+          value={ncClubName || null}
+          onChange={setNcClubName}
+          onCreate={handleCreateClub}
+          placeholder="Choose nutrition club"
+          searchPlaceholder="Search or add a club..."
+          emptyText="No clubs found."
+        />
+        <p className="text-xs text-muted-foreground">
+          Don&apos;t see the club? Type its name and choose &quot;Create&quot; to add it.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
