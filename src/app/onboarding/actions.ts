@@ -101,7 +101,7 @@ export async function completeOnboarding(input: CompleteOnboardingInput) {
     contact: input.contact,
     dob: input.dob,
     sponsor_id: input.sponsorId,
-    member_id: input.memberId,
+    member_id: input.memberId.trim(),
     level: input.level,
     nc_club_id: clubId,
     nc_position: input.ncPosition,
