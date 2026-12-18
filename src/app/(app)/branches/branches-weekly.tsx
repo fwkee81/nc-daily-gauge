@@ -2,16 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { format, parseISO } from "date-fns";
 import { getMilestoneTier } from "@/lib/cup-milestones";
 import type {
   BranchNewRenewalRow,
   BranchWeeklyCoachCupRow,
   BranchWeeklyDailyRow,
+  BranchWeeklyPrevDailyRow,
   BranchWeeklySummaryRow,
   CustomerNcLevel,
 } from "@/lib/types/database";
@@ -63,26 +66,77 @@ function Stat({
 
 const BAR_HEIGHT_PX = 64;
 
-function DailyBars({ daily }: { daily: BranchWeeklyDailyRow[] }) {
+// Percentage change vs last week, shown as an at-a-glance up/down badge next
+// to a club's Total Cups — the "did we improve or drop" answer the trend
+// chart below it answers in more detail.
+function WeekTrend({ current, previous }: { current: number; previous: number }) {
+  if (previous === 0) {
+    if (current === 0) return null;
+    return (
+      <span className="flex items-center gap-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+        <TrendingUp className="size-3" /> New
+      </span>
+    );
+  }
+  const pct = ((current - previous) / previous) * 100;
+  const isUp = pct > 0;
+  const isFlat = Math.round(pct) === 0;
+  return (
+    <span
+      className={`flex items-center gap-0.5 text-xs font-medium ${
+        isFlat
+          ? "text-muted-foreground"
+          : isUp
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-red-600 dark:text-red-400"
+      }`}
+    >
+      {!isFlat && (isUp ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />)}
+      {isFlat ? "Flat" : `${isUp ? "+" : ""}${pct.toFixed(0)}%`} vs last week
+    </span>
+  );
+}
+
+function DailyBars({
+  daily,
+  prevDaily,
+  compare,
+}: {
+  daily: BranchWeeklyDailyRow[];
+  prevDaily: BranchWeeklyPrevDailyRow[];
+  compare: boolean;
+}) {
   if (daily.length === 0) return null;
-  const max = Math.max(...daily.map((d) => d.total_cups), 1);
+  const showCompare = compare && prevDaily.length > 0;
+  const max = Math.max(...daily.map((d) => d.total_cups), ...(showCompare ? prevDaily.map((d) => d.total_cups) : []), 1);
 
   return (
     <div
       className="mb-4 grid items-end gap-2 rounded-md border bg-muted/30 p-3"
       style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` }}
     >
-      {daily.map((d) => {
+      {daily.map((d, i) => {
         const tierEmoji = getMilestoneTier(d.total_cups)?.emoji;
+        const prev = showCompare ? prevDaily[i] : undefined;
         return (
           <div key={d.date} className="flex flex-col items-center gap-1">
             <span className="flex items-center gap-0.5 text-xs font-medium">
               {d.total_cups}
               {tierEmoji && <span aria-hidden>{tierEmoji}</span>}
             </span>
-            <div className="flex w-full items-end justify-center" style={{ height: BAR_HEIGHT_PX }}>
+            <div
+              className="flex w-full items-end justify-center gap-1"
+              style={{ height: BAR_HEIGHT_PX }}
+            >
+              {prev && (
+                <div
+                  className="w-5 rounded-t bg-muted-foreground/30"
+                  style={{ height: Math.max(4, Math.round((prev.total_cups / max) * BAR_HEIGHT_PX)) }}
+                  title={`${format(parseISO(prev.date), "d MMM")} (last week) · ${prev.total_cups} cups`}
+                />
+              )}
               <div
-                className="w-6 rounded-t bg-primary"
+                className="w-5 rounded-t bg-primary"
                 style={{ height: Math.max(4, Math.round((d.total_cups / max) * BAR_HEIGHT_PX)) }}
                 title={`${format(parseISO(d.date), "d MMM")} · ${d.total_cups} cups`}
               />
@@ -91,6 +145,16 @@ function DailyBars({ daily }: { daily: BranchWeeklyDailyRow[] }) {
           </div>
         );
       })}
+      {showCompare && (
+        <div className="col-span-full mt-1 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <span className="inline-block size-2 rounded-sm bg-primary" /> This week
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="inline-block size-2 rounded-sm bg-muted-foreground/30" /> Last week
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -119,6 +183,7 @@ export function BranchesWeekly({
     clubName: string;
     rows: BranchWeeklyCoachCupRow[];
   } | null>(null);
+  const [compareEnabled, setCompareEnabled] = useState(false);
 
   const newRenewalsByKey = useMemo(() => {
     const map = new Map<string, BranchNewRenewalRow[]>();
@@ -149,6 +214,11 @@ export function BranchesWeekly({
 
   return (
     <div className="mt-6 space-y-3">
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={compareEnabled} onCheckedChange={setCompareEnabled} />
+        <Label className="font-normal">Compare to last week</Label>
+      </label>
+
       {summary.map((branch) => {
         const isOwn = branch.club_id === ownClubId;
         const hasActivity = branch.operating_days > 0;
@@ -167,6 +237,9 @@ export function BranchesWeekly({
               <CardTitle className="flex items-center gap-2">
                 {branch.club_name}
                 {isOwn && <Badge>Your club</Badge>}
+                {compareEnabled && hasActivity && branch.prev_operating_days > 0 && (
+                  <WeekTrend current={branch.total_cups} previous={branch.prev_total_cups} />
+                )}
               </CardTitle>
               <CardDescription>
                 {hasActivity ? (
@@ -183,7 +256,7 @@ export function BranchesWeekly({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <DailyBars daily={branch.daily} />
+              <DailyBars daily={branch.daily} prevDaily={branch.prev_daily} compare={compareEnabled} />
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                 <Stat label="Total Cups" value={branch.total_cups} />
                 <Stat
