@@ -78,7 +78,14 @@ function Stat({
         {onClick && <ChevronRight className="size-3" />}
         {label}
       </p>
-      <p className="text-lg font-semibold">{Number(value).toFixed(decimals)}</p>
+      <p className="flex items-baseline gap-1.5">
+        <span className="text-lg font-semibold">{Number(value).toFixed(decimals)}</span>
+        {trend && (
+          <span className="text-xs font-medium text-sky-600 dark:text-sky-400">
+            was {trend.previous.toFixed(decimals)}
+          </span>
+        )}
+      </p>
       {trend && <TrendBadge current={trend.current} previous={trend.previous} />}
     </>
   );
