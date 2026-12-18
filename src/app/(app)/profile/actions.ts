@@ -50,7 +50,7 @@ export async function updateCoachingDetails(input: CoachingDetailsInput) {
     .from("coaches")
     .update({
       sponsor_id: input.sponsorId,
-      member_id: input.memberId,
+      member_id: input.memberId.trim(),
       level: input.level,
       nc_position: input.ncPosition,
       nc_club_id: input.ncClubId,

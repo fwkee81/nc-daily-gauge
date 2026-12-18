@@ -519,6 +519,11 @@ export type BranchWeeklyDailyRow = {
   coach_cup_total: number;
 };
 
+export type BranchWeeklyPrevDailyRow = {
+  date: string;
+  total_cups: number;
+};
+
 export type BranchWeeklySummaryRow = {
   club_id: string;
   club_name: string;
@@ -533,6 +538,13 @@ export type BranchWeeklySummaryRow = {
   total_20day: number;
   total_30day: number;
   daily: BranchWeeklyDailyRow[];
+  // The 6 operating days immediately before window_start — lets "Compare to
+  // last week" show trend at a glance without a second round trip.
+  prev_operating_days: number;
+  prev_window_start: string | null;
+  prev_window_end: string | null;
+  prev_total_cups: number;
+  prev_daily: BranchWeeklyPrevDailyRow[];
 };
 
 export type WeeklyTotalsRow = {
