@@ -544,6 +544,11 @@ export type BranchWeeklySummaryRow = {
   prev_window_start: string | null;
   prev_window_end: string | null;
   prev_total_cups: number;
+  prev_coach_cup_total: number;
+  prev_total_5day: number;
+  prev_total_10day: number;
+  prev_total_20day: number;
+  prev_total_30day: number;
   prev_daily: BranchWeeklyPrevDailyRow[];
 };
 

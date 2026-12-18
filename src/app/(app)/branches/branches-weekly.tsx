@@ -28,16 +28,49 @@ const NEW_RENEWAL_LEVELS: { level: CustomerNcLevel; label: string }[] = [
   { level: "30-day", label: "30-Day" },
 ];
 
+// Percentage change vs last week, shown as a compact up/down badge under a
+// stat's value — previous === 0 can't divide, so it falls back to "New"
+// (something from nothing) or nothing at all (still nothing).
+function TrendBadge({ current, previous }: { current: number; previous: number }) {
+  if (previous === 0) {
+    if (current === 0) return null;
+    return (
+      <span className="flex items-center gap-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+        <TrendingUp className="size-3" /> New
+      </span>
+    );
+  }
+  const pct = ((current - previous) / previous) * 100;
+  const isUp = pct > 0;
+  const isFlat = Math.round(pct) === 0;
+  return (
+    <span
+      className={`flex items-center gap-0.5 text-[11px] font-medium ${
+        isFlat
+          ? "text-muted-foreground"
+          : isUp
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-red-600 dark:text-red-400"
+      }`}
+    >
+      {!isFlat && (isUp ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />)}
+      {isFlat ? "Flat" : `${isUp ? "+" : ""}${pct.toFixed(0)}%`}
+    </span>
+  );
+}
+
 function Stat({
   label,
   value,
   decimals = 0,
   onClick,
+  trend,
 }: {
   label: string;
   value: number;
   decimals?: number;
   onClick?: () => void;
+  trend?: { current: number; previous: number };
 }) {
   const content = (
     <>
@@ -46,6 +79,7 @@ function Stat({
         {label}
       </p>
       <p className="text-lg font-semibold">{Number(value).toFixed(decimals)}</p>
+      {trend && <TrendBadge current={trend.current} previous={trend.previous} />}
     </>
   );
 
@@ -65,37 +99,6 @@ function Stat({
 }
 
 const BAR_HEIGHT_PX = 64;
-
-// Percentage change vs last week, shown as an at-a-glance up/down badge next
-// to a club's Total Cups — the "did we improve or drop" answer the trend
-// chart below it answers in more detail.
-function WeekTrend({ current, previous }: { current: number; previous: number }) {
-  if (previous === 0) {
-    if (current === 0) return null;
-    return (
-      <span className="flex items-center gap-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-        <TrendingUp className="size-3" /> New
-      </span>
-    );
-  }
-  const pct = ((current - previous) / previous) * 100;
-  const isUp = pct > 0;
-  const isFlat = Math.round(pct) === 0;
-  return (
-    <span
-      className={`flex items-center gap-0.5 text-xs font-medium ${
-        isFlat
-          ? "text-muted-foreground"
-          : isUp
-            ? "text-emerald-600 dark:text-emerald-400"
-            : "text-red-600 dark:text-red-400"
-      }`}
-    >
-      {!isFlat && (isUp ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />)}
-      {isFlat ? "Flat" : `${isUp ? "+" : ""}${pct.toFixed(0)}%`} vs last week
-    </span>
-  );
-}
 
 function DailyBars({
   daily,
@@ -230,6 +233,15 @@ export function BranchesWeekly({
           "Ala Carte": undefined,
           "Take Home": undefined,
         };
+        const prevStatByLevel: Record<CustomerNcLevel, number | undefined> = {
+          "5-day": branch.prev_total_5day,
+          "10-day": branch.prev_total_10day,
+          "20-day": branch.prev_total_20day,
+          "30-day": branch.prev_total_30day,
+          "Ala Carte": undefined,
+          "Take Home": undefined,
+        };
+        const showTrend = compareEnabled && branch.prev_operating_days > 0;
 
         return (
           <Card key={branch.club_id}>
@@ -237,9 +249,6 @@ export function BranchesWeekly({
               <CardTitle className="flex items-center gap-2">
                 {branch.club_name}
                 {isOwn && <Badge>Your club</Badge>}
-                {compareEnabled && hasActivity && branch.prev_operating_days > 0 && (
-                  <WeekTrend current={branch.total_cups} previous={branch.prev_total_cups} />
-                )}
               </CardTitle>
               <CardDescription>
                 {hasActivity ? (
@@ -258,11 +267,23 @@ export function BranchesWeekly({
             <CardContent>
               <DailyBars daily={branch.daily} prevDaily={branch.prev_daily} compare={compareEnabled} />
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-                <Stat label="Total Cups" value={branch.total_cups} />
+                <Stat
+                  label="Total Cups"
+                  value={branch.total_cups}
+                  trend={showTrend ? { current: branch.total_cups, previous: branch.prev_total_cups } : undefined}
+                />
                 <Stat
                   label="Avg Cups/Day"
                   value={branch.operating_days > 0 ? branch.total_cups / branch.operating_days : 0}
                   decimals={1}
+                  trend={
+                    showTrend
+                      ? {
+                          current: branch.total_cups / branch.operating_days,
+                          previous: branch.prev_total_cups / branch.prev_operating_days,
+                        }
+                      : undefined
+                  }
                 />
                 <Stat
                   label="Coach's Cup"
@@ -272,6 +293,11 @@ export function BranchesWeekly({
                       clubName: branch.club_name,
                       rows: coachCupsByClub.get(branch.club_id) ?? [],
                     })
+                  }
+                  trend={
+                    showTrend
+                      ? { current: branch.coach_cup_total, previous: branch.prev_coach_cup_total }
+                      : undefined
                   }
                 />
                 {NEW_RENEWAL_LEVELS.map(({ level, label }) => {
@@ -284,6 +310,7 @@ export function BranchesWeekly({
                       label={label}
                       value={value}
                       onClick={() => setBreakdownOpen({ clubName: branch.club_name, label, rows })}
+                      trend={showTrend ? { current: value, previous: prevStatByLevel[level] ?? 0 } : undefined}
                     />
                   );
                 })}
