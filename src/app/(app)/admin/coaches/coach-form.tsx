@@ -169,6 +169,7 @@ export function CoachForm({
           options={clubComboOptions}
           value={ncClubName || null}
           onChange={setNcClubName}
+          allowCreate
           onCreate={handleCreateClub}
           placeholder="Choose nutrition club"
           searchPlaceholder="Search or add a club..."
