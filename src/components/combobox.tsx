@@ -46,6 +46,19 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const selected = options.find((o) => o.value === value);
+  const trimmedSearch = search.trim();
+  // cmdk's default filter is fuzzy (subsequence match), so almost any typed
+  // text scores a nonzero match against *something* in a non-trivial list —
+  // e.g. "Mr Ee" fuzzy-matches "Mr Beh". That kept the list non-empty and
+  // suppressed CommandEmpty (and the Create row inside it) even when no
+  // option is really what the user typed. Showing Create as its own,
+  // always-matching CommandItem (value === the search text itself, so it
+  // can never be fuzzy-filtered out) fixes that, while still hiding it once
+  // an option's label is an exact match (nothing new to create then).
+  const hasExactMatch = options.some(
+    (o) => o.label.trim().toLowerCase() === trimmedSearch.toLowerCase()
+  );
+  const showCreate = Boolean(allowCreate && trimmedSearch && !hasExactMatch);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -72,23 +85,21 @@ export function Combobox({
             onValueChange={setSearch}
           />
           <CommandList>
-            <CommandEmpty>
-              {allowCreate && search.trim() ? (
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-base hover:bg-accent"
-                  onClick={() => {
-                    onCreate?.(search.trim());
+            <CommandEmpty>{showCreate ? null : emptyText}</CommandEmpty>
+            {showCreate && (
+              <CommandGroup>
+                <CommandItem
+                  value={trimmedSearch}
+                  onSelect={() => {
+                    onCreate?.(trimmedSearch);
                     setOpen(false);
                     setSearch("");
                   }}
                 >
-                  <Plus className="h-4 w-4" /> Create &quot;{search.trim()}&quot;
-                </button>
-              ) : (
-                emptyText
-              )}
-            </CommandEmpty>
+                  <Plus className="h-4 w-4" /> Create &quot;{trimmedSearch}&quot;
+                </CommandItem>
+              </CommandGroup>
+            )}
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
