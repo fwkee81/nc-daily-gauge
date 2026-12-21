@@ -186,7 +186,12 @@ export const HOLIDAY_THEME_REGISTRY = {
     name: "Wesak Day",
     emoji: "🪷",
     greeting: "Happy Wesak Day — may you find peace",
-    colors: { primary: "#B8860B", primaryForeground: "#FFFFFF", secondary: "#F5DEB3", secondaryForeground: "#1A1A1A", background: "linear-gradient(180deg, #FFF9EC 0%, #FDF1D8 45%, #FEF6E6 100%)" },
+    // primary is also used as plain text color directly on `background`
+    // (the greeting line, the exit-full-screen icon) in addition to being a
+    // button background — darker than a typical "primary" swatch so both
+    // uses clear WCAG AA contrast (checked against primaryForeground and
+    // against every stop of `background` below).
+    colors: { primary: "#7A5C00", primaryForeground: "#FFFFFF", secondary: "#F5DEB3", secondaryForeground: "#1A1A1A", background: "linear-gradient(180deg, #FFF9EC 0%, #FDF1D8 45%, #FEF6E6 100%)" },
     rule: { kind: "manual" },
   },
   deepavali: {
