@@ -38,6 +38,7 @@ export default async function CheckinLayout({ children }: { children: React.Reac
               "--primary": theme.colors.primary,
               "--primary-foreground": theme.colors.primaryForeground,
               "--secondary": theme.colors.secondary,
+              "--secondary-foreground": theme.colors.secondaryForeground,
             } as React.CSSProperties)
           : undefined
       }
