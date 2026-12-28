@@ -10,6 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -97,6 +104,14 @@ const NC_LEVEL_LABEL: Record<string, string> = {
   "10-day": "10-Day",
   "20-day": "20-Day",
   "30-day": "30-Day",
+};
+
+const NC_LEVEL_OPTIONS: CustomerNcLevel[] = ["5-day", "10-day", "20-day", "30-day", "Ala Carte", "Take Home"];
+
+const INVITED_BY_TYPE_LABEL: Record<InvitedByType, string> = {
+  coach: "Coach",
+  customer: "Customer",
+  plugin: "Plug-in",
 };
 
 const CUSTOMERS_PAGE_SIZE = 25;
@@ -199,6 +214,9 @@ export function CustomersClient({
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
+  const [ncLevelFilter, setNcLevelFilter] = useState<CustomerNcLevel | "all">("all");
+  const [invitedByTypeFilter, setInvitedByTypeFilter] = useState<InvitedByType | "all">("all");
+  const [coachFilter, setCoachFilter] = useState<string>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
   const [renewing, setRenewing] = useState<CustomerRow | null>(null);
@@ -208,14 +226,19 @@ export function CustomersClient({
   const [newSignup, setNewSignup] = useState<{ name: string; ncLevel: CustomerNcLevel } | null>(null);
   const [page, setPage] = useState(1);
 
+  const coachNameById = useMemo(() => new Map(coaches.map((c) => [c.id, c.name])), [coaches]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return initialCustomers.filter((c) => {
       if (!showInactive && !c.active) return false;
+      if (ncLevelFilter !== "all" && c.nc_level !== ncLevelFilter) return false;
+      if (invitedByTypeFilter !== "all" && c.invited_by_type !== invitedByTypeFilter) return false;
+      if (coachFilter !== "all" && c.coach_id !== coachFilter) return false;
       if (!q) return true;
       return c.name.toLowerCase().includes(q) || c.contact.toLowerCase().includes(q);
     });
-  }, [initialCustomers, search, showInactive]);
+  }, [initialCustomers, search, showInactive, ncLevelFilter, invitedByTypeFilter, coachFilter]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
@@ -320,7 +343,7 @@ export function CustomersClient({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-4">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Input
           className="max-w-sm"
           placeholder="Search by name or contact..."
@@ -330,6 +353,69 @@ export function CustomersClient({
             setPage(1);
           }}
         />
+        <Select
+          value={ncLevelFilter}
+          onValueChange={(v) => {
+            setNcLevelFilter(v as CustomerNcLevel | "all");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-[150px]">
+            <SelectValue>
+              {(v: CustomerNcLevel | "all") => (v === "all" ? "All NC Levels" : (NC_LEVEL_LABEL[v] ?? v))}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All NC Levels</SelectItem>
+            {NC_LEVEL_OPTIONS.map((level) => (
+              <SelectItem key={level} value={level}>
+                {NC_LEVEL_LABEL[level] ?? level}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={invitedByTypeFilter}
+          onValueChange={(v) => {
+            setInvitedByTypeFilter(v as InvitedByType | "all");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-[150px]">
+            <SelectValue>
+              {(v: InvitedByType | "all") => (v === "all" ? "All Invited by" : INVITED_BY_TYPE_LABEL[v])}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Invited by</SelectItem>
+            {(Object.keys(INVITED_BY_TYPE_LABEL) as InvitedByType[]).map((type) => (
+              <SelectItem key={type} value={type}>
+                {INVITED_BY_TYPE_LABEL[type]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={coachFilter}
+          onValueChange={(v) => {
+            if (v) setCoachFilter(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-[150px]">
+            <SelectValue>
+              {(v: string) => (v === "all" ? "All Coaches" : (coachNameById.get(v) ?? v))}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Coaches</SelectItem>
+            {coaches.map((coach) => (
+              <SelectItem key={coach.id} value={coach.id}>
+                {coach.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
