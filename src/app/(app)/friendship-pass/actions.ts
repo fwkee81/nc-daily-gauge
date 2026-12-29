@@ -39,6 +39,28 @@ export async function awardFriendshipPasses(
   return { success: true };
 }
 
+export async function updateFriendshipPass(
+  passId: string,
+  source: FriendshipPassSource,
+  reason: string,
+  expiresAt: string
+) {
+  const coach = await requireFriendshipPassAdmin();
+  if (!coach) return { error: "Not authorized." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_friendship_pass", {
+    p_pass_id: passId,
+    p_source: source,
+    p_reason: reason,
+    p_expires_at: expiresAt,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/friendship-pass");
+  return { success: true };
+}
+
 export async function voidFriendshipPass(passId: string, reason: string) {
   const coach = await requireFriendshipPassAdmin();
   if (!coach) return { error: "Not authorized." };
