@@ -7,6 +7,8 @@ import { Plus, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { whatsappShareLink } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/whatsapp-link";
 import type { InventoryStockLevelRow, InventoryTransaction } from "@/lib/types/database";
 import { StockDialog } from "./stock-dialog";
 import { AddProductDialog } from "./add-product-dialog";
@@ -119,6 +121,23 @@ export function InventoryClient({
     router.refresh();
   }
 
+  // Current stock only — not the movement history below, which can get long
+  // and isn't what someone checking "do we need to restock X" wants to read.
+  const stockListLink = useMemo(() => {
+    if (stockLevels.length === 0) return null;
+    const lines = stockLevels
+      .slice()
+      .sort((a, b) => a.product_name.localeCompare(b.product_name))
+      .map((s) => `${s.product_name}: ${s.on_hand}`);
+    const message = [
+      `📦 Stock list — ${clubName ?? "Club"}`,
+      format(new Date(), "d MMM yyyy"),
+      "",
+      ...lines,
+    ].join("\n");
+    return whatsappShareLink(message);
+  }, [stockLevels, clubName]);
+
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -157,7 +176,19 @@ export function InventoryClient({
       </div>
 
       <div className="mt-8">
-        <h2 className="text-lg font-semibold">Current stock</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Current stock</h2>
+          {stockListLink && (
+            <a
+              href={stockListLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm text-[#25D366] transition-colors hover:bg-accent"
+            >
+              <WhatsAppIcon className="size-4" /> Share stock list
+            </a>
+          )}
+        </div>
 
         {FREQUENT_GROUPS.map((group) => {
           const items = group.names
