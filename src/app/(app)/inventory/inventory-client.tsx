@@ -123,20 +123,22 @@ export function InventoryClient({
 
   // Current stock only — not the movement history below, which can get long
   // and isn't what someone checking "do we need to restock X" wants to read.
-  const stockListLink = useMemo(() => {
-    if (stockLevels.length === 0) return null;
+  // Built fresh at click time (not memoized off the page's render time) so
+  // the timestamp is accurate even if the page has been sitting open a
+  // while before someone taps Share.
+  function openStockListShare() {
     const lines = stockLevels
       .slice()
       .sort((a, b) => a.product_name.localeCompare(b.product_name))
       .map((s) => `${s.product_name}: ${s.on_hand}`);
     const message = [
       `📦 Stock list — ${clubName ?? "Club"}`,
-      format(new Date(), "d MMM yyyy"),
+      format(new Date(), "d MMM yyyy, h:mm a"),
       "",
       ...lines,
     ].join("\n");
-    return whatsappShareLink(message);
-  }, [stockLevels, clubName]);
+    window.open(whatsappShareLink(message), "_blank", "noopener,noreferrer");
+  }
 
   return (
     <div>
@@ -178,15 +180,14 @@ export function InventoryClient({
       <div className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Current stock</h2>
-          {stockListLink && (
-            <a
-              href={stockListLink}
-              target="_blank"
-              rel="noopener noreferrer"
+          {stockLevels.length > 0 && (
+            <button
+              type="button"
+              onClick={openStockListShare}
               className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm text-[#25D366] transition-colors hover:bg-accent"
             >
               <WhatsAppIcon className="size-4" /> Share stock list
-            </a>
+            </button>
           )}
         </div>
 
