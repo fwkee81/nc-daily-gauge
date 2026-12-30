@@ -17,3 +17,10 @@ export function whatsappLink(contact: string, text?: string): string | null {
   const base = `https://wa.me/${withCountryCode}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
+
+// wa.me with no number opens WhatsApp's own contact/chat picker instead of a
+// specific chat — for sharing something (e.g. a stock list) that isn't
+// addressed to any one person, let WhatsApp itself ask who to send it to.
+export function whatsappShareLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}

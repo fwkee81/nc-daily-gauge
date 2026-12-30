@@ -1159,6 +1159,15 @@ export type Database = {
         Args: { p_pass_id: string; p_reason: string };
         Returns: void;
       };
+      update_friendship_pass: {
+        Args: {
+          p_pass_id: string;
+          p_source: FriendshipPassSource;
+          p_reason: string;
+          p_expires_at: string;
+        };
+        Returns: FriendshipPass;
+      };
     };
   };
 };

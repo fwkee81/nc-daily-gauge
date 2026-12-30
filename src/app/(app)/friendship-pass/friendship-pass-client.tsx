@@ -30,7 +30,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Combobox, type ComboboxOption } from "@/components/combobox";
 import type { FriendshipPass, FriendshipPassSource } from "@/lib/types/database";
-import { awardFriendshipPasses, voidFriendshipPass } from "./actions";
+import { awardFriendshipPasses, updateFriendshipPass, voidFriendshipPass } from "./actions";
 
 export type FriendshipPassRow = FriendshipPass & {
   customer: { name: string; coach_id: string | null } | null;
@@ -86,6 +86,7 @@ export function FriendshipPassClient({
   const [search, setSearch] = useState("");
   const [awarding, setAwarding] = useState(false);
   const [voiding, setVoiding] = useState<FriendshipPassRow | null>(null);
+  const [editing, setEditing] = useState<FriendshipPassRow | null>(null);
   const [page, setPage] = useState(1);
   // Same "whose customer is this" field Coach's Cup attribution uses
   // (customers.coach_id) — lets a coach narrow both tables below to just
@@ -291,11 +292,18 @@ export function FriendshipPassClient({
                     </TableCell>
                     <TableCell>{status === "used" ? p.used_checkin?.customer?.name ?? "—" : "—"}</TableCell>
                     <TableCell>
-                      {status === "active" && (
-                        <Button size="sm" variant="outline" onClick={() => setVoiding(p)}>
-                          Void
-                        </Button>
-                      )}
+                      <div className="flex gap-1">
+                        {(status === "active" || status === "expired") && (
+                          <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
+                            Edit
+                          </Button>
+                        )}
+                        {status === "active" && (
+                          <Button size="sm" variant="outline" onClick={() => setVoiding(p)}>
+                            Void
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -326,6 +334,18 @@ export function FriendshipPassClient({
           onOpenChange={setAwarding}
           onDone={() => {
             setAwarding(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {editing && (
+        <EditDialog
+          pass={editing}
+          open={!!editing}
+          onOpenChange={(open) => !open && setEditing(null)}
+          onDone={() => {
+            setEditing(null);
             router.refresh();
           }}
         />
@@ -611,6 +631,91 @@ function AwardDialog({
 
           <Button type="submit" disabled={isPending} className="w-full">
             {isPending ? "Awarding..." : "Award"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditDialog({
+  pass,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  pass: FriendshipPassRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDone: () => void;
+}) {
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const [source, setSource] = useState<FriendshipPassSource>(pass.source);
+  const [reason, setReason] = useState(pass.reason);
+  const [expiresAt, setExpiresAt] = useState(pass.expires_at);
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!reason.trim()) {
+      toast.error("Enter a reason.");
+      return;
+    }
+    if (expiresAt < todayStr) {
+      toast.error("Expiry date must be today or later.");
+      return;
+    }
+    setIsPending(true);
+    const result = await updateFriendshipPass(pass.id, source, reason.trim(), expiresAt);
+    setIsPending(false);
+
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Friendship Pass updated.");
+    onDone();
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit pass — {pass.customer?.name}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1">
+            <Label>Source *</Label>
+            <Select value={source} onValueChange={(v) => v && setSource(v as FriendshipPassSource)}>
+              <SelectTrigger className="w-full">
+                <SelectValue>{SOURCE_LABEL[source]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pjs">PJS</SelectItem>
+                <SelectItem value="30day_upgrade">30-Day upgrade</SelectItem>
+                <SelectItem value="special">Special</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label>Expiry date *</Label>
+            <Input
+              type="date"
+              min={todayStr}
+              value={expiresAt}
+              onChange={(e) => setExpiresAt(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label>Reason *</Label>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} required />
+          </div>
+
+          <Button type="submit" disabled={isPending} className="w-full">
+            {isPending ? "Saving..." : "Save changes"}
           </Button>
         </form>
       </DialogContent>
